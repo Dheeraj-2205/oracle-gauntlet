@@ -24,5 +24,5 @@ fn decimals_can_change_mid_test() {
     let env = Env::default();
     let oracle = MockSep40Client::new(&env, &env.register(MockSep40, (14u32,)));
     oracle.set_decimals(&7);
-    assert_eq!(oracle.decimals(), 8);
+    assert_eq!(oracle.decimals(), 7);
 }
