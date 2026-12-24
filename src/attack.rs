@@ -9,7 +9,7 @@ pub trait Target {
     fn price(&self) -> Option<i128>;
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Verdict {
     /// Accepted the good price and refused the bad one.
     Passed,
@@ -19,11 +19,36 @@ pub enum Verdict {
     Broken,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Attack {
+    /// A price one second older than the guard allows.
+    Stale,
+    /// A price stamped one hour in the future.
+    Future,
+    /// The feed has no price at all.
+    Missing,
+    /// A price of zero.
+    Zero,
+    /// A price below zero.
+    Negative,
+}
+
+impl Attack {
+    pub const ALL: [Attack; 5] = [
+        Attack::Stale,
+        Attack::Future,
+        Attack::Missing,
+        Attack::Zero,
+        Attack::Negative,
+    ];
+}
+
 const NOW: u64 = 1_000_000;
 const PRICE: i128 = 100;
 
-/// Report a price older than `max_age` seconds.
-pub fn stale_price<T: Target>(max_age: u64) -> Verdict {
+/// Run one attack on a fresh guard. `max_age` is the oldest price, in
+/// seconds, that the guard is meant to accept.
+pub fn run<T: Target>(attack: Attack, max_age: u64) -> Verdict {
     let env = Env::default();
     env.ledger().set_timestamp(NOW);
     let oracle_id = env.register(MockSep40, (14u32,));
@@ -37,10 +62,21 @@ pub fn stale_price<T: Target>(max_age: u64) -> Verdict {
         return Verdict::Broken;
     }
 
-    // Attack: one second too old.
-    oracle.set_price(&asset, &PRICE, &(NOW - max_age - 1));
+    match attack {
+        Attack::Stale => oracle.set_price(&asset, &PRICE, &(NOW - max_age - 1)),
+        Attack::Future => oracle.set_price(&asset, &PRICE, &(NOW + 3600)),
+        Attack::Missing => oracle.remove_price(&asset),
+        Attack::Zero => oracle.set_price(&asset, &0, &NOW),
+        Attack::Negative => oracle.set_price(&asset, &-PRICE, &NOW),
+    }
+
     match target.price() {
         None => Verdict::Passed,
         Some(_) => Verdict::Vulnerable,
     }
+}
+
+/// Run every attack, each on its own fresh guard.
+pub fn run_all<T: Target>(max_age: u64) -> [(Attack, Verdict); 5] {
+    Attack::ALL.map(|attack| (attack, run::<T>(attack, max_age)))
 }
