@@ -9,3 +9,19 @@ crate-type = ["rlib"]
 
 [dependencies]
 soroban-sdk = { version = "30.0.0", features = ["testutils"] }
+
+[dev-dependencies]
+weak-guard = { path = "demo/weak-guard" }
+safe-guard = { path = "demo/safe-guard" }
+
+[workspace]
+members = ["demo/mock-oracle", "demo/weak-guard", "demo/safe-guard"]
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+panic = "abort"
+codegen-units = 1
+lto = true
