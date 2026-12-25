@@ -1,55 +1,36 @@
-//! A weak guard and a safe guard, to prove the attacks tell them apart.
+//! Runs the attacks on the two demo guards, the same code that is deployed to testnet.
 use oracle_gauntlet::attack::{run_all, Attack, Target, Verdict};
-use oracle_gauntlet::mock_sep40::{Asset, MockSep40Client};
-use soroban_sdk::{contract, contractimpl, Address, Env};
+use oracle_gauntlet::mock_sep40::Asset;
+use safe_guard::{SafeGuard, SafeGuardClient, MAX_AGE};
+use soroban_sdk::{Address, Env, Symbol};
+use weak_guard::{WeakGuard, WeakGuardClient};
 
-const MAX_AGE: u64 = 300;
-
-#[contract]
-struct WeakGuard;
-
-#[contractimpl]
-impl WeakGuard {
-    // Bug: never looks at the timestamp.
-    pub fn price(env: Env, oracle: Address, asset: Asset) -> Option<i128> {
-        let data = MockSep40Client::new(&env, &oracle).lastprice(&asset)?;
-        Some(data.price)
-    }
-}
-
-#[contract]
-struct SafeGuard;
-
-#[contractimpl]
-impl SafeGuard {
-    pub fn price(env: Env, oracle: Address, asset: Asset) -> Option<i128> {
-        let data = MockSep40Client::new(&env, &oracle).lastprice(&asset)?;
-        let now = env.ledger().timestamp();
-        let fresh = data.timestamp <= now && now - data.timestamp <= MAX_AGE;
-        (fresh && data.price > 0).then_some(data.price)
-    }
-}
-
-struct Weak(WeakGuardClient<'static>, Address, Asset);
-struct Safe(SafeGuardClient<'static>, Address, Asset);
+struct Weak(WeakGuardClient<'static>, Address, Symbol);
+struct Safe(SafeGuardClient<'static>, Address, Symbol);
 
 impl Target for Weak {
     fn setup(env: &Env, oracle: &Address, asset: &Asset) -> Self {
         let client = WeakGuardClient::new(env, &env.register(WeakGuard, ()));
-        Weak(client, oracle.clone(), asset.clone())
+        let Asset::Other(symbol) = asset else {
+            panic!("the kit uses a symbol asset")
+        };
+        Weak(client, oracle.clone(), symbol.clone())
     }
     fn price(&self) -> Option<i128> {
-        self.0.price(&self.1, &self.2)
+        self.0.price(&self.1, &weak_guard::Asset::Other(self.2.clone()))
     }
 }
 
 impl Target for Safe {
     fn setup(env: &Env, oracle: &Address, asset: &Asset) -> Self {
         let client = SafeGuardClient::new(env, &env.register(SafeGuard, ()));
-        Safe(client, oracle.clone(), asset.clone())
+        let Asset::Other(symbol) = asset else {
+            panic!("the kit uses a symbol asset")
+        };
+        Safe(client, oracle.clone(), symbol.clone())
     }
     fn price(&self) -> Option<i128> {
-        self.0.price(&self.1, &self.2)
+        self.0.price(&self.1, &safe_guard::Asset::Other(self.2.clone()))
     }
 }
 
