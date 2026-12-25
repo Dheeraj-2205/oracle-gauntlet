@@ -3,6 +3,7 @@
 
 pub mod attack;
 pub mod mock_sep40;
+pub mod multi;
 
 #[cfg(test)]
 mod test;
