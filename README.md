@@ -4,7 +4,7 @@ A small test kit that attacks Soroban price guards with bad oracle data.
 
 Many Stellar contracts put a "guard" between an oracle and their money. This kit helps check that the guard really refuses bad prices.
 
-**Status: early work in progress.** It has five attacks and one mock oracle. See [What is not done yet](#what-is-not-done-yet).
+**Status: early work in progress.** It has five single-oracle attacks, four multi-oracle attacks and one kind of mock oracle (SEP-40). See [What is not done yet](#what-is-not-done-yet).
 
 ## Who it is for
 
@@ -67,6 +67,25 @@ The script creates and funds a testnet key if you do not have one, deploys fresh
 
 The mock oracle lets anyone set prices. It and `WeakGuard` are for demos only.
 
+## When several oracles disagree
+
+A guard can reject every obviously bad price and still fail when one oracle lies and the others tell the truth. These attacks give the guard three mock oracles. It passes if it refuses, or if it stays within 5% of the answer it gave when all three were honest.
+
+| Attack | What happens | `AverageGuard` | `QuorumGuard` |
+|---|---|---|---|
+| `OneSpike` | one oracle reports 10x the price | Vulnerable | Passed |
+| `OneCrash` | one oracle reports a tenth of the price | Vulnerable | Passed |
+| `LoneSurvivor` | two go stale, the only fresh one reports 10x | Vulnerable | Passed |
+| `Split` | one is gone, the other two disagree completely | Vulnerable | Passed |
+
+`AverageGuard` checks age and sign on every price, then averages what is left. `QuorumGuard` also needs two fresh prices that agree. Both are in `tests/multi.rs` and run only locally; they are not deployed.
+
+```sh
+cargo test --test multi -- --nocapture --test-threads=1
+```
+
+To test your own guard, implement `multi::MultiTarget`. It is the same as `Target`, but `setup` receives three oracle addresses.
+
 ## Test your own guard
 
 Add the kit as a dev-dependency:
@@ -124,13 +143,14 @@ The mock reports 14 decimals and a price of `100`. Your adapter must return that
 |---|---|
 | `src/mock_sep40.rs` | mock oracle: set any price and timestamp, remove a price, change decimals |
 | `src/attack.rs` | the `Target` adapter trait and the five attacks |
+| `src/multi.rs` | the `MultiTarget` adapter trait and the four multi-oracle attacks |
 | `demo/` | deployable mock oracle, `WeakGuard`, `SafeGuard` and the testnet script |
 
 The mock implements `lastprice` and `decimals`, not the whole SEP-40 interface.
 
 ## What is not done yet
 
-- Attacks for price spikes and decimal changes
+- Attacks for decimal changes and slow price manipulation
 - A RedStone mock
 
 A `Passed` verdict covers only the attack that ran. It is not a security audit.
