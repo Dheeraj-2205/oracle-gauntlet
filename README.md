@@ -38,6 +38,35 @@ cargo test --test attacks -- --nocapture --test-threads=1
 
 `WeakGuard` only checks that a price exists. `SafeGuard` also checks the age, the future timestamp and the sign.
 
+## Live on Stellar testnet
+
+The same mock oracle and demo guards are deployed on testnet. Each row below is a real transaction: the oracle is set to report something, then both guards are asked for a price.
+
+| Contract | Testnet ID |
+|---|---|
+| Mock oracle | `CCFVLJGWIEOBMRKXZBNS3CHXALXB4K2CAYCMMORH77PMCNUW6MTO5YC5` |
+| WeakGuard | `CDHMUKOM7BLQEIOLRSZFFQNINVC24DDXV7QYN65XHNQGHJWARMIPX4NA` |
+| SafeGuard | `CD3QC2NIRABLILWUK6JLDUBF3GAH74MBTB2GWJDODAHEWNQ764OLXJF7` |
+
+| Oracle reports | WeakGuard | SafeGuard |
+|---|---|---|
+| Fresh price (control) | returned a price ([tx](https://stellar.expert/explorer/testnet/tx/1d7d7cfa51efb7de6d40057419b17758d9d2bc69915714892fc00214e8535862)) | returned a price ([tx](https://stellar.expert/explorer/testnet/tx/ac6d62c757681cbbdc13c3b3137faa288faead4a9b866b9387e573e8d74b517a)) |
+| Stale price | returned a price ([tx](https://stellar.expert/explorer/testnet/tx/e38673796af0f926f8bf74ab5016155dfd9608921a9d1cbe37b0a19889763c53)) | refused ([tx](https://stellar.expert/explorer/testnet/tx/a3a9956ab9f05024b321af9428fe4be23525316a9b184cd4160dec4a3827b317)) |
+| Future timestamp | returned a price ([tx](https://stellar.expert/explorer/testnet/tx/0dd1137d0118cd98a84a58612dc3efc22bc7e2d03e239a0c2423f2ffa2778e2b)) | refused ([tx](https://stellar.expert/explorer/testnet/tx/8c0e1036c0f993ada7cfca77c9547709ff0fdba0483835c64546a4bdf8821266)) |
+| Missing price | refused ([tx](https://stellar.expert/explorer/testnet/tx/33fdebc3a132f0e316fe7f2b2ede6a39c0b2b4de8706616c17daaf45a83fb94b)) | refused ([tx](https://stellar.expert/explorer/testnet/tx/1cb55866047f88bf87d6e4274b4dd26a42afbc58570762b49b14e0b4879a785a)) |
+| Zero price | returned a price ([tx](https://stellar.expert/explorer/testnet/tx/3c3101e137ce1ec735fc27b6f8e04ea2de6c510a28417d61ff532fc2b01f9e0f)) | refused ([tx](https://stellar.expert/explorer/testnet/tx/6550d62f87972933079b8c92d06502d4a3b2558dde94ba117e9570c081d94afc)) |
+| Negative price | returned a price ([tx](https://stellar.expert/explorer/testnet/tx/9631d5a14f107ccd989f286f1109818549db92b78eee9d0a7d79e628608ed191)) | refused ([tx](https://stellar.expert/explorer/testnet/tx/8572993a12b3e62eef68cc75a3b893c8a92b0322248f436e7fb8f6c818aa3de6)) |
+
+To run it yourself (needs the [Stellar CLI](https://developers.stellar.org/docs/tools/cli) and `rustup target add wasm32v1-none`):
+
+```sh
+bash demo/testnet.sh
+```
+
+The script creates and funds a testnet key if you do not have one, deploys fresh contracts, and writes the tables to `target/testnet/result.md`. Testnet is reset from time to time, so old IDs can disappear.
+
+The mock oracle lets anyone set prices. It and `WeakGuard` are for demos only.
+
 ## Test your own guard
 
 Add the kit as a dev-dependency:
@@ -95,6 +124,7 @@ The mock reports 14 decimals and a price of `100`. Your adapter must return that
 |---|---|
 | `src/mock_sep40.rs` | mock oracle: set any price and timestamp, remove a price, change decimals |
 | `src/attack.rs` | the `Target` adapter trait and the five attacks |
+| `demo/` | deployable mock oracle, `WeakGuard`, `SafeGuard` and the testnet script |
 
 The mock implements `lastprice` and `decimals`, not the whole SEP-40 interface.
 
@@ -102,7 +132,6 @@ The mock implements `lastprice` and `decimals`, not the whole SEP-40 interface.
 
 - Attacks for price spikes and decimal changes
 - A RedStone mock
-- Deployment to Stellar testnet (there are no contract IDs yet)
 
 A `Passed` verdict covers only the attack that ran. It is not a security audit.
 
